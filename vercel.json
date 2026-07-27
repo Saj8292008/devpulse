@@ -1,0 +1,26 @@
+{
+  "framework": "nextjs",
+  "cron": [
+    {
+      "path": "/api/cron",
+      "schedule": "0 8 * * 2"
+    }
+  ],
+  "functions": {
+    "src/app/api/cron/route.ts": {
+      "maxDuration": 120
+    },
+    "src/app/api/newsletter/generate/route.ts": {
+      "maxDuration": 120
+    }
+  },
+  "headers": [
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        { "key": "Access-Control-Allow-Origin", "value": "*" },
+        { "key": "Access-Control-Allow-Methods", "value": "GET,POST,OPTIONS" }
+      ]
+    }
+  ]
+}
