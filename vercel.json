@@ -1,6 +1,6 @@
 {
   "framework": "nextjs",
-  "cron": [
+  "crons": [
     {
       "path": "/api/cron",
       "schedule": "0 8 * * 2"

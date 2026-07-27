@@ -36,3 +36,4 @@ yarn-error.log*
 
 # Local dev data
 .data/
+.vercel
