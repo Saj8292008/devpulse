@@ -5,14 +5,16 @@ import type { RawContent, CuratedContent, ContentCategory } from '@/types';
 // when env vars aren't set yet (e.g., during Vercel build or SSR prune).
 
 let _openai: OpenAI | null = null;
-let _initialized = false;
+
+function getIsLocal(): boolean {
+  const baseUrl = process.env.OPENAI_BASE_URL ?? '';
+  return baseUrl.includes('localhost') || baseUrl.includes('127.0.0.1');
+}
 
 function getOpenAI(): OpenAI {
   if (_openai) return _openai;
 
-  const isLocal = (process.env.OPENAI_BASE_URL ?? '').includes('localhost') ||
-                  (process.env.OPENAI_BASE_URL ?? '').includes('127.0.0.1');
-
+  const isLocal = getIsLocal();
   const apiKey = process.env.OPENAI_API_KEY ?? (isLocal ? 'local-dev' : undefined);
 
   if (!apiKey) {
@@ -31,7 +33,7 @@ const MODEL = process.env.OPENAI_MODEL ?? 'gpt-4o-mini';
 // Batch size for AI curation — read lazily so env vars set after import take effect.
 function getBatchSize(): number {
   return parseInt(
-    process.env.OPENAI_BATCH_SIZE ?? (isLocal ? '3' : '15'),
+    process.env.OPENAI_BATCH_SIZE ?? (getIsLocal() ? '3' : '15'),
     10
   );
 }
@@ -86,7 +88,7 @@ export async function curateContent(
       const response = await getOpenAI().chat.completions.create({
         model: MODEL,
         temperature: 0.3,
-        response_format: isLocal ? undefined : { type: 'json_object' },
+        response_format: getIsLocal() ? undefined : { type: 'json_object' },
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
           { role: 'user', content: ITEM_PROMPT_TEMPLATE(batch) },
