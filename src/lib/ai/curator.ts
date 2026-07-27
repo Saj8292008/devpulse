@@ -1,29 +1,30 @@
 import OpenAI from 'openai';
 import type { RawContent, CuratedContent, ContentCategory } from '@/types';
 
-// Configure the OpenAI client for either OpenAI or a local model (Ollama/LM Studio).
-//   OPENAI_API_KEY   — API key. For local models (Ollama) any non-empty string works.
-//   OPENAI_BASE_URL  — Base URL. Defaults to https://api.openai.com/v1.
-//                      Set to http://localhost:11434/v1 for a local Ollama instance.
-//   OPENAI_MODEL     — Model name. Defaults to "gpt-4o-mini".
-//                      Examples: "llama3.2", "phi4-mini", "mistral"
+// Configure the OpenAI client lazily so imports don't fail at build time
+// when env vars aren't set yet (e.g., during Vercel build or SSR prune).
 
-const isLocal = (process.env.OPENAI_BASE_URL ?? '').includes('localhost') ||
-                (process.env.OPENAI_BASE_URL ?? '').includes('127.0.0.1');
+let _openai: OpenAI | null = null;
+let _initialized = false;
 
-const apiKey = process.env.OPENAI_API_KEY ?? (isLocal ? 'local-dev' : undefined);
+function getOpenAI(): OpenAI {
+  if (_openai) return _openai;
 
-if (!apiKey) {
-  throw new Error(
-    'OPENAI_API_KEY environment variable is required when using OpenAI API. ' +
-    'For local models (Ollama/LM Studio), set OPENAI_BASE_URL to your local endpoint.'
-  );
+  const isLocal = (process.env.OPENAI_BASE_URL ?? '').includes('localhost') ||
+                  (process.env.OPENAI_BASE_URL ?? '').includes('127.0.0.1');
+
+  const apiKey = process.env.OPENAI_API_KEY ?? (isLocal ? 'local-dev' : undefined);
+
+  if (!apiKey) {
+    throw new Error(
+      'OPENAI_API_KEY environment variable is required when using OpenAI API. ' +
+      'For local models (Ollama/LM Studio), set OPENAI_BASE_URL to your local endpoint.'
+    );
+  }
+
+  _openai = new OpenAI({ apiKey, baseURL: process.env.OPENAI_BASE_URL ?? undefined });
+  return _openai;
 }
-
-const openai = new OpenAI({
-  apiKey,
-  baseURL: process.env.OPENAI_BASE_URL ?? undefined,
-});
 
 const MODEL = process.env.OPENAI_MODEL ?? 'gpt-4o-mini';
 
@@ -82,7 +83,7 @@ export async function curateContent(
     const batch = rawItems.slice(i, i + BATCH_SIZE);
 
     try {
-      const response = await openai.chat.completions.create({
+      const response = await getOpenAI().chat.completions.create({
         model: MODEL,
         temperature: 0.3,
         response_format: isLocal ? undefined : { type: 'json_object' },
@@ -154,7 +155,7 @@ export async function generateSubjectLine(
   items: CuratedContent[],
   issueNumber: number
 ): Promise<{ subject: string; preheader: string }> {
-  const response = await openai.chat.completions.create({
+  const response = await getOpenAI().chat.completions.create({
     model: MODEL,
     temperature: 0.7,
     messages: [
